@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Download with SDM",
+  "version": "1.0.0",
+  "description": "Send direct HTTP and HTTPS links to Surena Download Manager.",
+  "permissions": ["contextMenus", "nativeMessaging", "activeTab"],
+  "background": {"service_worker": "background.js"},
+  "action": {"default_title": "Download with SDM"}
+}

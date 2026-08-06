@@ -1,0 +1,7 @@
+{
+  "name": "com.surena.sdm",
+  "description": "Surena Download Manager native messaging host",
+  "path": "INSTALL_PATH\\SDMNativeHost.exe",
+  "type": "stdio",
+  "allowed_origins": ["chrome-extension://EXTENSION_ID/"]
+}

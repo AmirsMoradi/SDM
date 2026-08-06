@@ -1,0 +1,9 @@
+"""SDM visual design tokens."""
+
+ACCENT = "#5B5FEF"
+ACCENT_HOVER = "#474BD6"
+SUCCESS = "#20B486"
+DANGER = "#E05263"
+MUTED = ("#64748B", "#94A3B8")
+CARD = ("#FFFFFF", "#171A24")
+SIDEBAR = ("#F1F5F9", "#10121A")

@@ -1,0 +1,7 @@
+{
+  "name": "com.surena.sdm",
+  "description": "Surena Download Manager native host",
+  "path": "..\\..\\SDMNativeHost.exe",
+  "type": "stdio",
+  "allowed_extensions": ["sdm@surena.local"]
+}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import struct
 import subprocess
 import sys
@@ -28,10 +29,16 @@ def write_message(message: dict[str, object]) -> None:
 
 
 def main() -> int:
+    if sys.platform == "win32":
+        import msvcrt
+
+        msvcrt.setmode(sys.stdin.fileno(), os.O_BINARY)
+        msvcrt.setmode(sys.stdout.fileno(), os.O_BINARY)
     message = read_message()
     if not message:
         return 1
     url = str(message.get("url", ""))
+    auto_start = bool(message.get("auto_start", False))
     if not url.startswith(("http://", "https://")):
         write_message({"ok": False, "error": "Unsupported URL scheme"})
         return 2
@@ -40,7 +47,13 @@ def main() -> int:
     delivered = send_to_running(message)
     if not delivered:
         executable = Path(sys.executable).with_name("SDM.exe") if getattr(sys, "frozen", False) else Path(sys.executable)
-        arguments = [str(executable), "--add-url", url] if getattr(sys, "frozen", False) else [str(executable), "-m", "app.main", "--add-url", url]
+        arguments = (
+            [str(executable), "--add-url", url]
+            if getattr(sys, "frozen", False)
+            else [str(executable), "-m", "app.main", "--add-url", url]
+        )
+        if auto_start:
+            arguments.append("--browser-download")
         subprocess.Popen(arguments, close_fds=True)
     write_message({"ok": True})
     return 0

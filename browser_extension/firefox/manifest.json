@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "SDM Browser Integration",
+  "version": "1.0.1",
+  "description": "Choose whether each browser download should continue in Firefox or start in SDM.",
+  "permissions": ["contextMenus", "nativeMessaging", "activeTab", "downloads"],
+  "background": {"scripts": ["background.js"]},
+  "action": {"default_title": "Download with SDM"},
+  "browser_specific_settings": {
+    "gecko": {"id": "sdm@surena.local", "strict_min_version": "128.0"}
+  }
+}

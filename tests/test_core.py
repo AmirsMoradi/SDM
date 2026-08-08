@@ -43,6 +43,8 @@ def test_category_detection(name: str, category: str) -> None:
 
 
 def test_persian_translation_and_status_are_available() -> None:
+    assert tr("switch_language", "fa") == "English"
+    assert tr("switch_language", "en") != "English"
     assert tr("add_download", "fa") == "افزودن دانلود"
     assert status_text("downloading", "fa") == "در حال دانلود"
     assert "زمان" in tr("eta", "fa")

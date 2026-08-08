@@ -1,0 +1,12 @@
+:root { color-scheme: light dark; font-family: "Segoe UI", Tahoma, sans-serif; }
+body { margin: 0; background: #0b0d13; color: #f8fafc; }
+main { padding: 25px 28px; }
+.brand { color: #6366f1; font-size: 25px; font-weight: 800; direction: ltr; text-align: left; }
+h1 { margin: 10px 0 14px; font-size: 21px; }
+#filename { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.url { color: #94a3b8; direction: ltr; text-align: left; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status { min-height: 22px; color: #fb7185; font-size: 13px; }
+.actions { display: flex; gap: 10px; margin-top: 7px; }
+button { flex: 1; border: 0; border-radius: 8px; padding: 11px; background: #293042; color: #fff; cursor: pointer; font: inherit; }
+button.primary { background: #4f46e5; }
+button:disabled { opacity: .55; cursor: wait; }

@@ -123,6 +123,10 @@ class SDMApp(ctk.CTk):
             sidebar, text=tr("settings", self.language), anchor=anchor, fg_color="transparent",
             text_color=("#1E293B", "#E2E8F0"), command=self.open_settings,
         ).pack(side="bottom", fill="x", padx=10, pady=1)
+        ctk.CTkButton(
+            sidebar, text=f"🌐  {tr('switch_language', self.language)}", anchor=anchor,
+            fg_color=ACCENT, hover_color=ACCENT_HOVER, command=self.toggle_language,
+        ).pack(side="bottom", fill="x", padx=10, pady=(8, 4))
 
         main = ctk.CTkFrame(self, fg_color=("#F8FAFC", "#0B0D13"), corner_radius=0)
         main.grid(row=0, column=1, sticky="nsew")
@@ -211,6 +215,12 @@ class SDMApp(ctk.CTk):
         self.refresh_list()
         self.tray = self._create_tray()
         self.tray.start()
+
+    def toggle_language(self) -> None:
+        """Switch language immediately and remember it for the next launch."""
+        language: Language = "fa" if self.language == "en" else "en"
+        self.settings_service.update(language=language)
+        self.apply_language(language)
 
     def set_filter(self, key: str, name: str) -> None:
         self.active_filter_key = key
@@ -310,6 +320,33 @@ class SDMApp(ctk.CTk):
         self.deiconify()
         self.lift()
         AddDownloadDialog(self, self.downloads, url)
+
+    def start_external_download(self, url: str) -> None:
+        """Resolve a browser-confirmed URL and start it with the saved defaults."""
+        self.deiconify()
+        self.lift()
+        future = self.downloads.resolve_metadata(url)
+
+        def finish() -> None:
+            if not future.done():
+                self.after(100, finish)
+                return
+            try:
+                metadata = future.result()
+            except Exception as exc:
+                messagebox.showerror(
+                    tr("download_failed", self.language),
+                    tr("resolve_error", self.language, error=str(exc)),
+                    parent=self,
+                )
+                return
+            self.downloads.add(
+                metadata,
+                self.settings_service.settings.default_download_dir,
+                start_now=True,
+            )
+
+        self.after(100, finish)
 
     def move(self, delta: int) -> None:
         if self.selected_id:
@@ -424,7 +461,11 @@ class SDMApp(ctk.CTk):
                 message = self.instance.messages.get_nowait()
             except queue.Empty:
                 break
-            self.open_add(str(message.get("url", "")))
+            url = str(message.get("url", ""))
+            if url and bool(message.get("auto_start")):
+                self.start_external_download(url)
+            else:
+                self.open_add(url)
         if refresh:
             self.refresh_list()
         self.after(150, self._poll)

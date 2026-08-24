@@ -90,6 +90,8 @@ class AddDownloadDialog(ctk.CTkToplevel):
         self.after(100, self._check_resolution)
 
     def _check_resolution(self) -> None:
+        if not self.winfo_exists():
+            return
         if not self.future or not self.future.done():
             self.after(100, self._check_resolution)
             return

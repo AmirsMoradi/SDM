@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 import queue
+import subprocess
 from datetime import datetime
 from tkinter import Menu, messagebox, simpledialog
 
@@ -268,7 +269,7 @@ class SDMApp(ctk.CTk):
         items = self._filtered()
         for index, item in enumerate(items):
             row = DownloadRow(
-                self.list_frame, item, self.select, self.open_details, self.language,
+                self.list_frame, item, self.select, self.activate_download, self.language,
             )
             row.refresh(item, self.metrics.get(item.id))
             row.grid(row=index, column=0, sticky="ew", padx=4, pady=5)
@@ -353,6 +354,16 @@ class SDMApp(ctk.CTk):
             self.downloads.move(self.selected_id, delta)
             self.after(150, self.refresh_list)
 
+    def activate_download(self, download_id: str | None) -> None:
+        item = next(
+            (value for value in self.downloads.items() if value.id == download_id), None,
+        )
+        if download_id and item and item.status == DownloadStatus.COMPLETED:
+            self.select(download_id)
+            self.open_file()
+        else:
+            self.open_details(download_id)
+
     def open_details(self, download_id: str | None) -> None:
         item = next(
             (value for value in self.downloads.items() if value.id == download_id), None,
@@ -367,15 +378,39 @@ class SDMApp(ctk.CTk):
         item = next(
             (value for value in self.downloads.items() if value.id == self.selected_id), None,
         )
-        if item:
-            os.startfile(item.destination.parent)
+        if not item:
+            return
+        try:
+            if item.destination.exists():
+                subprocess.run(["explorer", f"/select,{item.destination}"])
+            elif item.destination.parent.exists():
+                os.startfile(item.destination.parent)
+            else:
+                messagebox.showerror(
+                    tr("open_folder", self.language), tr("folder_missing", self.language), parent=self,
+                )
+        except OSError as error:
+            messagebox.showerror(
+                tr("open_folder", self.language), tr("open_error", self.language, error=error), parent=self,
+            )
 
     def open_file(self) -> None:
         item = next(
             (value for value in self.downloads.items() if value.id == self.selected_id), None,
         )
-        if item and item.status == DownloadStatus.COMPLETED and item.destination.exists():
+        if not item:
+            return
+        if item.status != DownloadStatus.COMPLETED or not item.destination.exists():
+            messagebox.showerror(
+                tr("open_file", self.language), tr("file_missing", self.language), parent=self,
+            )
+            return
+        try:
             os.startfile(item.destination)
+        except OSError as error:
+            messagebox.showerror(
+                tr("open_file", self.language), tr("open_error", self.language, error=error), parent=self,
+            )
 
     def copy_url(self) -> None:
         item = next(

@@ -34,6 +34,7 @@ class Download:
     scheduled_at: datetime | None = None
     updated_at: datetime = field(default_factory=datetime.now)
     queue_position: int = 0
+    request_headers: dict[str, str] = field(default_factory=dict)
     segments: list[Segment] = field(default_factory=list)
 
     def transition(self, new: DownloadStatus) -> None:

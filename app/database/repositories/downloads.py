@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from sqlalchemy import delete, select
@@ -65,6 +66,7 @@ class DownloadRepository:
             "scheduled_at": item.scheduled_at, "updated_at": item.updated_at,
             "error_message": item.error_message, "category": item.category,
             "queue_position": item.queue_position,
+            "request_headers_json": json.dumps(item.request_headers, ensure_ascii=True),
         }
 
     @staticmethod
@@ -85,5 +87,21 @@ class DownloadRepository:
             started_at=record.started_at, completed_at=record.completed_at,
             scheduled_at=record.scheduled_at, updated_at=record.updated_at,
             error_message=record.error_message, category=record.category,
-            queue_position=record.queue_position, segments=segments,
+            queue_position=record.queue_position,
+            request_headers=DownloadRepository._headers(record.request_headers_json),
+            segments=segments,
         )
+
+    @staticmethod
+    def _headers(raw: str | None) -> dict[str, str]:
+        try:
+            value = json.loads(raw or "{}")
+        except (TypeError, json.JSONDecodeError):
+            return {}
+        if not isinstance(value, dict):
+            return {}
+        return {
+            str(key): str(item)
+            for key, item in value.items()
+            if isinstance(key, str) and isinstance(item, str)
+        }

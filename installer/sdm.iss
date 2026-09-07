@@ -1,5 +1,5 @@
 #define MyAppName "Surena Download Manager"
-#define MyAppVersion "1.0.1"
+#define MyAppVersion "1.0.2"
 #define MyAppPublisher "Surena Download Manager contributors"
 #define MyAppExeName "SDM.exe"
 
@@ -15,7 +15,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
-OutputBaseFilename=SDM-Setup-1.0.1-x64
+OutputBaseFilename=SDM-Setup-1.0.2-x64
 SetupIconFile=..\assets\icons\sdm.ico
 UninstallDisplayIcon={app}\SDM.exe
 Compression=lzma2

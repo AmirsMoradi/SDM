@@ -36,3 +36,11 @@ async def test_metadata_404_is_friendly(http_server: str) -> None:
     async with create_client(AppSettings()) as client:
         with pytest.raises(Exception, match="HTTP 404"):
             await MetadataResolver(client).resolve(f"{http_server}/missing")
+
+
+@pytest.mark.asyncio
+async def test_metadata_falls_back_when_head_is_rejected(http_server: str) -> None:
+    async with create_client(AppSettings()) as client:
+        metadata = await MetadataResolver(client).resolve(f"{http_server}/head-rejected")
+    assert metadata.total_size is not None
+    assert metadata.filename == "fixture file.bin"

@@ -106,6 +106,9 @@ class HttpDownloader(BaseDownloader):
             self.item.downloaded_size = self.item.destination.stat().st_size
             self.item.transition(DownloadStatus.COMPLETED)
             self.item.completed_at = datetime.now()
+            # Authentication headers are only needed while a transfer can be
+            # resumed. Do not retain browser cookies after completion.
+            self.item.request_headers.clear()
             await self._persist(force=True)
             self._emit("completed")
         except DownloadPaused:

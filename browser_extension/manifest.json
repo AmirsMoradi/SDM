@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
   "name": "SDM Browser Integration",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Choose whether each browser download should continue in the browser or start in SDM.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwkyKNrRnhgP4BiiG2ZSLT4Xr2ZkmNArJ/GfP45S23l9B/hjGloI58WXGyIPBPaKk61WBdzxUSeX21vcOR/n9xXXS5wt3lcHfSauvxK74ap2QJ0XmBcZtONSsNw1SBuGXSIt/TLQhR5CZ9bMMM5ABSphpHuPX+onh4aV8QrLlkJjb0oOCgxW/FuErKHHYbqWyvtSyMqKI0t9vnaClDvnbdzI1GK5BLxo+K0cQkWg1Ijc3l+JuURWQuhRXWc052CZjJEEr6NFhiWythA41KOrb5ApY2juXZDiFjAicfMSZV2/DwoWkgTLprNbMw2NAtgZWGxe2VQxoxuAUgi1GXMjMNwIDAQAB",
-  "permissions": ["contextMenus", "nativeMessaging", "activeTab", "downloads"],
+  "permissions": ["contextMenus", "nativeMessaging", "activeTab", "downloads", "cookies"],
+  "host_permissions": ["<all_urls>"],
   "background": {"service_worker": "background.js"},
   "action": {"default_title": "Download with SDM"}
 }

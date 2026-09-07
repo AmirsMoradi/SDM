@@ -37,6 +37,7 @@ class DownloadRecord(Base):
     error_message: Mapped[str | None] = mapped_column(Text)
     category: Mapped[str] = mapped_column(String(50), default="Other")
     queue_position: Mapped[int] = mapped_column(Integer, default=0, index=True)
+    request_headers_json: Mapped[str] = mapped_column(Text, default="{}")
     segments: Mapped[list[SegmentRecord]] = relationship(cascade="all, delete-orphan", lazy="selectin")
 
 

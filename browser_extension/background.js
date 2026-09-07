@@ -4,13 +4,33 @@ function isHttpUrl(url) {
   return typeof url === "string" && (url.startsWith("http://") || url.startsWith("https://"));
 }
 
-function sendNative(url, tab) {
+async function requestHeaders(url, tab, explicitReferrer = "") {
+  const headers = {
+    "User-Agent": navigator.userAgent,
+    "Accept-Language": navigator.language || ""
+  };
+  const referrer = explicitReferrer || (tab && tab.url ? tab.url : "");
+  if (isHttpUrl(referrer)) headers.Referer = referrer;
+  try {
+    const cookies = await chrome.cookies.getAll({url});
+    if (cookies.length) {
+      headers.Cookie = cookies.map((cookie) => `${cookie.name}=${cookie.value}`).join("; ");
+    }
+  } catch (_error) {
+    // Public downloads should still work when cookie access is unavailable.
+  }
+  return headers;
+}
+
+async function sendNative(url, tab, explicitReferrer = "") {
+  const headers = await requestHeaders(url, tab, explicitReferrer);
   return new Promise((resolve, reject) => {
     chrome.runtime.sendNativeMessage(HOST, {
       url,
       auto_start: true,
       referrer: tab && tab.url ? tab.url : "",
-      title: tab && tab.title ? tab.title : ""
+      title: tab && tab.title ? tab.title : "",
+      headers
     }, (response) => {
       const error = chrome.runtime.lastError;
       if (error) {
@@ -46,7 +66,7 @@ async function decide(downloadId, action) {
     return {ok: false, error: "This URL cannot be sent to SDM."};
   }
   try {
-    await sendNative(url, null);
+    await sendNative(url, null, item.referrer || "");
     await chrome.downloads.cancel(downloadId);
     await chrome.downloads.erase({id: downloadId});
     return {ok: true};

@@ -20,6 +20,9 @@ class FixtureHandler(BaseHTTPRequestHandler):
         return
 
     def do_HEAD(self) -> None:
+        if self.path == "/head-rejected":
+            self.send_error(400)
+            return
         if self.path == "/unknown":
             self.send_error(405)
             return
@@ -35,6 +38,9 @@ class FixtureHandler(BaseHTTPRequestHandler):
         self.send_error(404)
 
     def do_GET(self) -> None:
+        if self.path == "/head-rejected":
+            self._write(PAYLOAD)
+            return
         if self.path == "/redirect":
             self.send_response(302)
             self.send_header("Location", "/file")
@@ -106,7 +112,7 @@ class FixtureHandler(BaseHTTPRequestHandler):
                 self.wfile.flush()
                 if slow:
                     time.sleep(0.004)
-        except (BrokenPipeError, ConnectionResetError):
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             return
 
 

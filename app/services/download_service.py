@@ -45,9 +45,11 @@ class DownloadService:
         manager.start_scheduler()
         return manager
 
-    def resolve_metadata(self, url: str) -> concurrent.futures.Future[RemoteMetadata]:
+    def resolve_metadata(
+        self, url: str, request_headers: dict[str, str] | None = None,
+    ) -> concurrent.futures.Future[RemoteMetadata]:
         async def resolve() -> RemoteMetadata:
-            async with create_client(self.settings) as client:
+            async with create_client(self.settings, request_headers) as client:
                 return await MetadataResolver(client).resolve(url)
 
         return asyncio.run_coroutine_threadsafe(resolve(), self.loop)
@@ -59,6 +61,7 @@ class DownloadService:
         filename: str | None = None,
         connections: int | None = None,
         start_now: bool = True,
+        request_headers: dict[str, str] | None = None,
     ) -> str:
         download_id = str(uuid.uuid4())
         directory.mkdir(parents=True, exist_ok=True)
@@ -76,6 +79,7 @@ class DownloadService:
             connections=connections or self.settings.default_connections,
             category=detect_category(destination.name, metadata.mime_type),
             status=DownloadStatus.QUEUED,
+            request_headers=dict(request_headers or {}),
         )
 
         def register() -> None:

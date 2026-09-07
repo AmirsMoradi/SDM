@@ -322,11 +322,13 @@ class SDMApp(ctk.CTk):
         self.lift()
         AddDownloadDialog(self, self.downloads, url)
 
-    def start_external_download(self, url: str) -> None:
+    def start_external_download(
+        self, url: str, request_headers: dict[str, str] | None = None,
+    ) -> None:
         """Resolve a browser-confirmed URL and start it with the saved defaults."""
         self.deiconify()
         self.lift()
-        future = self.downloads.resolve_metadata(url)
+        future = self.downloads.resolve_metadata(url, request_headers)
 
         def finish() -> None:
             if not future.done():
@@ -345,6 +347,7 @@ class SDMApp(ctk.CTk):
                 metadata,
                 self.settings_service.settings.default_download_dir,
                 start_now=True,
+                request_headers=request_headers,
             )
 
         self.after(100, finish)
@@ -497,8 +500,13 @@ class SDMApp(ctk.CTk):
             except queue.Empty:
                 break
             url = str(message.get("url", ""))
+            raw_headers = message.get("headers", {})
+            request_headers = (
+                {str(key): str(value) for key, value in raw_headers.items()}
+                if isinstance(raw_headers, dict) else {}
+            )
             if url and bool(message.get("auto_start")):
-                self.start_external_download(url)
+                self.start_external_download(url, request_headers)
             else:
                 self.open_add(url)
         if refresh:

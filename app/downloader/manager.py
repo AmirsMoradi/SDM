@@ -63,7 +63,10 @@ class DownloadManager:
         item = self.items[download_id]
         if item.status not in {DownloadStatus.QUEUED, DownloadStatus.PAUSED, DownloadStatus.FAILED, DownloadStatus.CANCELED}:
             return
-        worker = HttpDownloader(item, self.settings, self.repository, self.event_sink, self.global_limiter)
+        worker = HttpDownloader(
+            item, self.settings, self.repository, self.event_sink,
+            self.global_limiter, item.request_headers,
+        )
         self.workers[download_id] = worker
         self.tasks[download_id] = asyncio.create_task(self._run_guarded(worker), name=f"download-{download_id}")
 

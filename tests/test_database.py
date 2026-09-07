@@ -12,10 +12,16 @@ def test_download_and_segment_round_trip(tmp_path: Path) -> None:
     database = Database(tmp_path / "test.db")
     database.initialize()
     repository = DownloadRepository(database)
-    item = Download("id-1", "https://example.test/a", "a.bin", tmp_path / "a.bin", tmp_path / "a.part")
+    item = Download(
+        "id-1", "https://example.test/a", "a.bin", tmp_path / "a.bin", tmp_path / "a.part",
+        request_headers={"Referer": "https://example.test/page", "Cookie": "session=test"},
+    )
     repository.save(item)
     loaded = repository.get("id-1")
     assert loaded is not None and loaded.filename == "a.bin"
+    assert loaded.request_headers == {
+        "Referer": "https://example.test/page", "Cookie": "session=test",
+    }
     loaded.status = DownloadStatus.PAUSED
     loaded.downloaded_size = 42
     repository.save(loaded)

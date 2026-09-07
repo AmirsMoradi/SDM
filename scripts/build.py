@@ -19,6 +19,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--skip-tests", action="store_true")
     parser.add_argument("--installer", action="store_true")
+    parser.add_argument("--iscc", default="", help="Optional path to the Inno Setup compiler")
     args = parser.parse_args()
     if sys.version_info[:2] != (3, 12):
         raise RuntimeError("SDM production builds require Python 3.12.")
@@ -33,7 +34,9 @@ def main() -> int:
         if not executable.is_file() or executable.stat().st_size == 0:
             raise RuntimeError(f"Expected executable was not created: {executable}")
     if args.installer:
-        iscc = shutil.which("ISCC.exe")
+        iscc = args.iscc or shutil.which("ISCC.exe")
+        if iscc and not Path(iscc).is_file():
+            raise RuntimeError(f"Inno Setup compiler was not found: {iscc}")
         if not iscc:
             candidates = [
                 Path(r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe"),

@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
   "name": "SDM Browser Integration",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Choose whether each browser download should continue in Firefox or start in SDM.",
-  "permissions": ["contextMenus", "nativeMessaging", "activeTab", "downloads"],
+  "permissions": ["contextMenus", "nativeMessaging", "activeTab", "downloads", "cookies"],
+  "host_permissions": ["<all_urls>"],
   "background": {"scripts": ["background.js"]},
   "action": {"default_title": "Download with SDM"},
   "browser_specific_settings": {

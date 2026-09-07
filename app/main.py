@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import sys
+from pathlib import Path
 from types import TracebackType
 
 from app.core.logging_config import configure_logging
@@ -24,16 +26,33 @@ def parse_args() -> argparse.Namespace:
         "--browser-download", action="store_true",
         help="Start a browser-confirmed URL immediately with the default settings",
     )
+    parser.add_argument(
+        "--browser-message-file", default="",
+        help=argparse.SUPPRESS,
+    )
     parser.add_argument("--debug", action="store_true")
     return parser.parse_args()
 
 
 def main() -> int:
     args = parse_args()
-    initial_message = (
-        {"url": args.add_url, "auto_start": args.browser_download}
-        if args.add_url else {"show": True}
-    )
+    initial_message: dict[str, object]
+    if args.browser_message_file:
+        message_path = Path(args.browser_message_file)
+        try:
+            if message_path.stat().st_size > 1024 * 1024:
+                raise ValueError("Browser message is too large")
+            loaded = json.loads(message_path.read_text(encoding="utf-8"))
+            initial_message = loaded if isinstance(loaded, dict) else {"show": True}
+        except (OSError, ValueError, json.JSONDecodeError):
+            initial_message = {"show": True}
+        finally:
+            message_path.unlink(missing_ok=True)
+    else:
+        initial_message = (
+            {"url": args.add_url, "auto_start": args.browser_download}
+            if args.add_url else {"show": True}
+        )
     if send_to_running(initial_message):
         return 0
     paths = AppPaths.discover()
@@ -55,12 +74,18 @@ def main() -> int:
         from app.ui.app import SDMApp
 
         application = SDMApp(downloads, settings, instance)
-        if args.add_url:
+        initial_url = str(initial_message.get("url", ""))
+        if initial_url:
             def open_initial_url() -> None:
-                if args.browser_download:
-                    application.start_external_download(args.add_url)
+                raw_headers = initial_message.get("headers", {})
+                headers = (
+                    {str(key): str(value) for key, value in raw_headers.items()}
+                    if isinstance(raw_headers, dict) else {}
+                )
+                if bool(initial_message.get("auto_start")):
+                    application.start_external_download(initial_url, headers)
                 else:
-                    application.open_add(args.add_url)
+                    application.open_add(initial_url)
 
             application.after(300, open_initial_url)
         logger.info("SDM started")

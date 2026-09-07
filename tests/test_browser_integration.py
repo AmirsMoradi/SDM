@@ -27,6 +27,11 @@ def test_chromium_extension_and_native_host_ids_match() -> None:
     assert host["allowed_origins"] == [f"chrome-extension://{extension_id}/"]
     assert "downloads" in extension["permissions"]
     assert "nativeMessaging" in extension["permissions"]
+    assert "cookies" in extension["permissions"]
+    assert extension["host_permissions"] == ["<all_urls>"]
+    background = (EXTENSION / "background.js").read_text(encoding="utf-8")
+    assert "chrome.cookies.getAll" in background
+    assert "item.referrer" in background
 
 
 def test_firefox_extension_and_native_host_ids_match() -> None:

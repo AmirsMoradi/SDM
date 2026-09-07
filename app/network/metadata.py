@@ -19,8 +19,10 @@ class MetadataResolver:
         response: httpx.Response | None = None
         try:
             head = await self.client.head(url)
-            if head.status_code not in {403, 405, 501}:
-                head.raise_for_status()
+            # HEAD is only an optimization. A surprising number of otherwise
+            # valid download endpoints reject it, so let the GET probe be the
+            # authoritative check.
+            if 200 <= head.status_code < 300:
                 response = head
 
             range_headers = {"Range": "bytes=0-0"}

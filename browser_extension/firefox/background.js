@@ -4,12 +4,32 @@ function isHttpUrl(url) {
   return typeof url === "string" && (url.startsWith("http://") || url.startsWith("https://"));
 }
 
-async function sendNative(url, tab) {
+async function requestHeaders(url, tab, explicitReferrer = "") {
+  const headers = {
+    "User-Agent": navigator.userAgent,
+    "Accept-Language": navigator.language || ""
+  };
+  const referrer = explicitReferrer || (tab && tab.url ? tab.url : "");
+  if (isHttpUrl(referrer)) headers.Referer = referrer;
+  try {
+    const cookies = await browser.cookies.getAll({url});
+    if (cookies.length) {
+      headers.Cookie = cookies.map((cookie) => `${cookie.name}=${cookie.value}`).join("; ");
+    }
+  } catch (_error) {
+    // Public downloads should still work when cookie access is unavailable.
+  }
+  return headers;
+}
+
+async function sendNative(url, tab, explicitReferrer = "") {
+  const headers = await requestHeaders(url, tab, explicitReferrer);
   const response = await browser.runtime.sendNativeMessage(HOST, {
     url,
     auto_start: true,
     referrer: tab && tab.url ? tab.url : "",
-    title: tab && tab.title ? tab.title : ""
+    title: tab && tab.title ? tab.title : "",
+    headers
   });
   if (!response || !response.ok) {
     throw new Error(response && response.error ? response.error : "SDM did not accept the download.");
@@ -35,7 +55,7 @@ async function decide(downloadId, action) {
     return {ok: false, error: "This URL cannot be sent to SDM."};
   }
   try {
-    await sendNative(url, null);
+    await sendNative(url, null, item.referrer || "");
     await browser.downloads.cancel(downloadId);
     await browser.downloads.erase({id: downloadId});
     return {ok: true};

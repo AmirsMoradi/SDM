@@ -3,19 +3,34 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>انتخاب برنامه دانلود</title>
+  <title>SDM — انتخاب برنامه دانلود</title>
   <link rel="stylesheet" href="prompt.css">
 </head>
 <body>
   <main>
-    <div class="brand">SDM</div>
-    <h1>دانلود با کدام برنامه انجام شود؟</h1>
-    <p id="filename">در حال خواندن اطلاعات فایل…</p>
-    <p id="url" class="url"></p>
-    <p id="status" class="status" role="alert"></p>
+    <header>
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <h1>این فایل با کدام برنامه دانلود شود؟</h1>
+        <p class="sub">مدیریت دانلود سورنا</p>
+      </div>
+    </header>
+
+    <section class="file">
+      <div class="file-name" id="filename">در حال خواندن اطلاعات فایل…</div>
+      <div class="file-meta"><span id="size"></span><span id="host" dir="ltr"></span></div>
+      <div class="url" id="url" dir="ltr"></div>
+    </section>
+
+    <div id="status" class="status" role="alert" hidden></div>
+
+    <label class="remember"><input type="checkbox" id="remember"> از این به بعد بدون پرسیدن با SDM دانلود شود</label>
+
     <div class="actions">
       <button id="sdm" class="primary">دانلود با SDM</button>
-      <button id="browser">ادامه با مرورگر</button>
+      <button id="browser">ادامه در مرورگر</button>
     </div>
   </main>
   <script src="prompt.js"></script>

@@ -14,10 +14,20 @@ browser.downloads.search({id: downloadId}).then((items) => {
 
 async function choose(action) {
   sdmButton.disabled = true; browserButton.disabled = true;
+  // Closing the window after choosing must not also send "continue in browser".
+  decided = true;
   status.textContent = action === "sdm" ? "در حال اتصال به SDM…" : "";
   const response = await browser.runtime.sendMessage({type: "download-decision", downloadId, action});
+  if (response && response.fallback) {
+    decided = true;
+    status.textContent = "دریافت در مرورگر ادامه پیدا کرد. SDM نتوانست این لینک را دریافت کند: " + (response.error || "");
+    browserButton.disabled = false;
+    browserButton.textContent = "بستن";
+    return;
+  }
   if (response && response.ok) { decided = true; window.close(); return; }
   status.textContent = `اتصال به SDM انجام نشد: ${(response && response.error) || "خطای نامشخص"}`;
+  decided = false;
   sdmButton.disabled = false; browserButton.disabled = false;
 }
 sdmButton.addEventListener("click", () => choose("sdm"));

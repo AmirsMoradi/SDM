@@ -1,0 +1,56 @@
+{
+  "name": "sdm-desktop",
+  "version": "2.1.0",
+  "private": true,
+  "description": "Surena Download Manager desktop",
+  "author": "SDM",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "start": "npm run build && electron .",
+    "pack": "npm run build && electron-builder --dir",
+    "test": "node --test tests/*.test.cjs"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "vazirmatn": "^33.0.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "electron": "^42.0.0",
+    "electron-builder": "^26.0.0",
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0"
+  },
+  "build": {
+    "appId": "com.surena.sdm.desktop",
+    "productName": "SDM",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../dist/desktop-backend",
+        "to": "backend"
+      },
+      {
+        "from": "../assets/icons/sdm.ico",
+        "to": "sdm.ico"
+      }
+    ],
+    "win": {
+      "target": "dir",
+      "icon": "../assets/icons/sdm.ico",
+      "signAndEditExecutable": false
+    }
+  }
+}

@@ -16,6 +16,8 @@ def finalize_segments(segments: list[Segment], destination: Path, expected_size:
     staging = destination.with_name(f".{destination.name}.sdm-finalizing")
     with staging.open("wb") as target:
         for segment in sorted(segments, key=lambda value: value.index):
+            if segment.expected_size == 0 and not segment.temp_path.exists():
+                continue  # empty file: nothing was ever written for this segment
             with segment.temp_path.open("rb") as source:
                 while chunk := source.read(CHUNK_SIZE):
                     target.write(chunk)

@@ -3,11 +3,11 @@
 from pathlib import Path
 
 CATEGORIES = {
-    "Video": {".mp4", ".mkv", ".avi", ".mov", ".webm"},
-    "Audio": {".mp3", ".wav", ".flac", ".aac", ".ogg"},
-    "Documents": {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".txt"},
-    "Programs": {".exe", ".msi", ".msix"},
-    "Compressed": {".zip", ".rar", ".7z", ".tar", ".gz"},
+    "Video": {".mp4", ".mkv", ".avi", ".mov", ".webm", ".m4v", ".wmv", ".flv", ".ts", ".3gp"},
+    "Audio": {".mp3", ".wav", ".flac", ".aac", ".ogg", ".m4a", ".opus", ".wma"},
+    "Documents": {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".txt", ".epub", ".csv"},
+    "Programs": {".exe", ".msi", ".msix", ".apk", ".iso", ".dmg", ".appx"},
+    "Compressed": {".zip", ".rar", ".7z", ".tar", ".gz", ".bz2", ".xz", ".zst"},
     "Images": {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".svg"},
 }
 

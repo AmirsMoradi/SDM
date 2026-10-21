@@ -8,6 +8,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ALLOWED_HEADERS = {"Cookie", "Referer", "Origin", "User-Agent", "Accept-Language"}
@@ -66,6 +67,26 @@ def save_message(message: dict[str, object]) -> Path:
     return path
 
 
+def desktop_executable() -> Path | None:
+    """The Electron SDM.exe this host belongs to, or None for the legacy/dev app.
+
+    Installed layout: <app>/SDM.exe and <app>/resources/backend/SDMNativeHost.exe.
+    The app may also record its path in sdm-launch.json next to this host.
+    """
+    if not getattr(sys, "frozen", False):
+        return None
+    here = Path(sys.executable).resolve()
+    launch_config = here.with_name("sdm-launch.json")
+    if launch_config.is_file():
+        try:
+            return Path(json.loads(launch_config.read_text(encoding="utf-8"))["executable"])
+        except (OSError, ValueError, KeyError):
+            pass
+    if here.parent.name.lower() == "backend" and here.parent.parent.name.lower() == "resources":
+        return here.parents[2] / "SDM.exe"
+    return None
+
+
 def main() -> int:
     if sys.platform == "win32":
         import msvcrt
@@ -75,6 +96,9 @@ def main() -> int:
     message = read_message()
     if not message:
         return 1
+    if message.get("type") == "ping":
+        write_message({"ok": True, "version": "2.0.0"})
+        return 0
     try:
         safe_message = sanitize_message(message)
     except ValueError as error:
@@ -82,6 +106,34 @@ def main() -> int:
         return 2
     from app.services.instance_service import send_to_running
 
+    target = desktop_executable()
+    if target is not None:
+        if not target.is_file():
+            write_message({"ok": False, "error": "SDM executable is missing; reinstall SDM or repair browser integration."})
+            return 2
+        message_path = save_message(safe_message)
+        try:
+            # One token: Chromium reorders switches before handing argv to an
+            # already-running instance, which would separate flag and path.
+            subprocess.Popen([str(target), f"--browser-message-file={message_path}"], close_fds=True)
+        except OSError as error:
+            message_path.unlink(missing_ok=True)
+            write_message({"ok": False, "error": str(error)})
+            return 2
+        result_path = message_path.with_suffix(".result")
+        deadline = time.monotonic() + 150
+        while time.monotonic() < deadline:
+            if result_path.is_file():
+                try:
+                    result = json.loads(result_path.read_text(encoding="utf-8"))
+                    write_message(result)
+                    return 0 if result.get("ok") else 2
+                finally:
+                    result_path.unlink(missing_ok=True)
+            time.sleep(0.15)
+        message_path.unlink(missing_ok=True)
+        write_message({"ok": False, "error": "SDM did not confirm the download. Continue in the browser."})
+        return 2
     delivered = send_to_running(safe_message)
     if not delivered:
         executable = Path(sys.executable).with_name("SDM.exe") if getattr(sys, "frozen", False) else Path(sys.executable)

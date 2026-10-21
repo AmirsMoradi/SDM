@@ -82,12 +82,20 @@ class DownloadService:
             request_headers=dict(request_headers or {}),
         )
 
+        registered: concurrent.futures.Future[None] = concurrent.futures.Future()
+
         def register() -> None:
-            self.manager.add(item)
-            if start_now:
-                self.manager.start(item.id)
+            try:
+                self.manager.add(item)
+                if start_now:
+                    self.manager.start(item.id)
+                registered.set_result(None)
+            except Exception as error:
+                self.manager.items.pop(item.id, None)
+                registered.set_exception(error)
 
         self.loop.call_soon_threadsafe(register)
+        registered.result(timeout=15)
         return download_id
 
     def command(self, name: str, download_id: str | None = None) -> None:

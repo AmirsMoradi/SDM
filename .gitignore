@@ -12,3 +12,7 @@ dist/
 *.part
 *.seg
 assets/icons/sdm.ico
+node_modules/
+desktop/release/
+work/
+desktop/dist/

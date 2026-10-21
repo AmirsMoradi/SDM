@@ -160,8 +160,12 @@ class HttpDownloader(BaseDownloader):
                 raise RemoteFileChangedError("A partial segment is larger than its expected byte range.")
             segment.current_byte = segment.start_byte + on_disk
             total += on_disk
+            # Trust the bytes on disk, not the stored status: temp files may
+            # have been cleaned up since the segment was marked complete.
             if expected is not None and on_disk == expected:
                 segment.status = SegmentStatus.COMPLETED
+            elif segment.status == SegmentStatus.COMPLETED:
+                segment.status = SegmentStatus.PENDING
         self.item.downloaded_size = total
 
     async def _download_segment(self, client: httpx.AsyncClient, segment: Segment) -> None:
@@ -202,8 +206,18 @@ class HttpDownloader(BaseDownloader):
         segment.temp_path.parent.mkdir(parents=True, exist_ok=True)
         segment.status = SegmentStatus.DOWNLOADING
         async with client.stream("GET", self.item.final_url or self.item.url, headers=headers) as response:
-            if should_range and response.status_code != 206:
-                raise RemoteFileChangedError("The server no longer honors the byte range needed to resume safely.")
+            if should_range and response.status_code == 200 and len(self.item.segments) == 1 and segment.start_byte == 0:
+                # The server ignored Range/If-Range and sent the whole file;
+                # start this single connection over instead of failing.
+                mode = "wb"
+                segment.current_byte = 0
+                self.item.downloaded_size = 0
+            elif should_range and response.status_code != 206:
+                response.raise_for_status()
+                raise RemoteFileChangedError(
+                    "The server no longer honors the byte range needed to resume safely. "
+                    "Refresh the download link or restart the download."
+                )
             response.raise_for_status()
             with segment.temp_path.open(mode) as target:
                 async for chunk in response.aiter_bytes(CHUNK_SIZE):

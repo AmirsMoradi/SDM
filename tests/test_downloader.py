@@ -7,7 +7,7 @@ import pytest
 from conftest import PAYLOAD
 
 from app.core.config import AppSettings
-from app.core.enums import DownloadStatus
+from app.core.enums import DownloadStatus, SegmentStatus
 from app.database.engine import Database
 from app.database.repositories.downloads import DownloadRepository
 from app.downloader.task import HttpDownloader
@@ -141,3 +141,36 @@ async def test_unknown_length_streams_to_completion(http_server: str, tmp_path: 
     assert item.total_size is None
     assert item.destination.stat().st_size == 10_000
     database.close()
+
+
+@pytest.mark.asyncio
+async def test_segments_marked_complete_but_missing_on_disk_are_downloaded_again(http_server: str, tmp_path: Path) -> None:
+    item, settings, database, repository = await make_item(http_server, "slow", tmp_path, 4)
+    worker = HttpDownloader(item, settings, repository, lambda _event: None)
+    running = asyncio.create_task(worker.run())
+    for _ in range(200):
+        if item.downloaded_size > 0:
+            break
+        await asyncio.sleep(0.01)
+    worker.pause()
+    await running
+    # Simulate a cleaned temp folder after the database recorded progress.
+    for segment in item.segments:
+        segment.status = SegmentStatus.COMPLETED
+        segment.temp_path.unlink(missing_ok=True)
+    repository.save(item)
+    restored = repository.get(item.id)
+    assert restored is not None
+    await HttpDownloader(restored, settings, repository, lambda _event: None).run()
+    assert restored.status == DownloadStatus.COMPLETED, restored.error_message
+    assert restored.destination.read_bytes() == PAYLOAD
+    database.close()
+
+
+def test_empty_file_finalizes_without_segment_file(tmp_path: Path) -> None:
+    from app.downloader.merge import finalize_segments
+    from app.downloader.range_support import create_segments
+
+    segments = create_segments(0, 1, tmp_path / "empty.part")
+    finalize_segments(segments, tmp_path / "empty.bin", 0)
+    assert (tmp_path / "empty.bin").read_bytes() == b""

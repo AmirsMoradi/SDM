@@ -1,3 +1,4 @@
+importScripts("handoff.js");
 const HOST = "com.surena.sdm";
 
 // Keep only recent request context in memory. Never store authentication tokens.
@@ -61,9 +62,13 @@ async function sendNative(url, tab, explicitReferrer = "") {
     }, (response) => {
       const error = chrome.runtime.lastError;
       if (error) {
-        reject(new Error(error.message));
+        const failure = new Error(error.message);
+        failure.safeToResume = /host not found|forbidden|failed to start/i.test(error.message);
+        reject(failure);
       } else if (!response || !response.ok) {
-        reject(new Error(response && response.error ? response.error : "SDM did not accept the download."));
+        const failure = new Error(response && response.error ? response.error : "SDM did not accept the download.");
+        failure.safeToResume = response?.safe_to_resume === true;
+        reject(failure);
       } else {
         resolve(response);
       }
@@ -71,63 +76,20 @@ async function sendNative(url, tab, explicitReferrer = "") {
   });
 }
 
-async function resumeSafely(downloadId) {
-  try {
-    await chrome.downloads.resume(downloadId);
-  } catch (_error) {
-    // The browser may already have resumed or completed this item.
-  }
-}
+const handoff = new DownloadHandoff(chrome, sendNative, browserOnly);
+const decide = (id, action) => handoff.choose(id, action);
+chrome.windows.onRemoved.addListener(id => { handoff.closed(id).catch(() => {}); });
 
-// Downloads the user handed to SDM. A later "continue in browser" (for example
-// the prompt closing while SDM is still checking the link) must not resume them.
-const handedToSdm = new Set();
-
-// SDM has the download now, so the browser copy must not survive in any state.
-// cancel() is a silent no-op on a finished download and erase() only clears the
-// history entry, so a copy that completed meanwhile has to be deleted from disk.
-async function discardBrowserCopy(downloadId) {
-  const before = (await chrome.downloads.search({id: downloadId}))[0];
-  if (!before) return;
-  if (before.state === "in_progress") {
-    try { await chrome.downloads.cancel(downloadId); } catch (_error) { /* finished meanwhile */ }
-  }
-  const after = (await chrome.downloads.search({id: downloadId}))[0];
-  if (after && after.state === "complete") {
-    try { await chrome.downloads.removeFile(downloadId); } catch (_error) { /* already gone */ }
-  }
-  try { await chrome.downloads.erase({id: downloadId}); } catch (_error) { /* already erased */ }
+// Tell SDM this extension is installed and can reach it (shown in SDM's setup wizard).
+function announce() {
+  const brands = (navigator.userAgentData && navigator.userAgentData.brands || []).map(b => b.brand);
+  const browserName = brands.find(b => /Edge|Opera|Brave|Vivaldi|Yandex/i.test(b)) || brands.find(b => /Chrome|Chromium/i.test(b)) || "Chromium";
+  chrome.runtime.sendNativeMessage(HOST, {type: "hello", version: chrome.runtime.getManifest().version, browser: browserName}, () => {
+    void chrome.runtime.lastError; // SDM not installed yet: nothing to announce to.
+  });
 }
-
-async function decide(downloadId, action) {
-  const matches = await chrome.downloads.search({id: downloadId});
-  const item = matches[0];
-  if (!item) return {ok: false, error: "Download not found."};
-  if (action === "browser" || browserOnly(item)) {
-    if (handedToSdm.has(downloadId)) return {ok: true, ignored: true};
-    await resumeSafely(downloadId);
-    return {ok: true};
-  }
-  const url = item.finalUrl || item.url;
-  if (!isHttpUrl(url)) {
-    await resumeSafely(downloadId);
-    return {ok: false, error: "This URL cannot be sent to SDM."};
-  }
-  handedToSdm.add(downloadId);
-  if (handedToSdm.size > 500) handedToSdm.delete(handedToSdm.values().next().value);
-  // Hold the browser copy while SDM takes over (it may be running after a fallback).
-  try { await chrome.downloads.pause(downloadId); } catch (_error) { /* finished or not pausable */ }
-  try {
-    await sendNative(url, null, item.referrer || "");
-  } catch (error) {
-    handedToSdm.delete(downloadId);
-    await resumeSafely(downloadId);
-    return {ok: true, fallback: true, error: error instanceof Error ? error.message : String(error)};
-  }
-  // From here on SDM owns the download; cleanup problems are not an SDM failure.
-  await discardBrowserCopy(downloadId);
-  return {ok: true};
-}
+chrome.runtime.onInstalled.addListener(announce);
+if (chrome.runtime.onStartup) chrome.runtime.onStartup.addListener(announce);
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
@@ -151,29 +113,35 @@ async function preference() {
 async function showPrompt(downloadId, note = "") {
   const query = new URLSearchParams({id: String(downloadId)});
   if (note) query.set("note", note);
-  await chrome.windows.create({
+  const prompt = await chrome.windows.create({
     url: chrome.runtime.getURL(`prompt.html?${query}`),
     type: "popup",
     width: 520,
     height: 400,
     focused: true
   });
+  await handoff.track(downloadId, prompt.id);
 }
 
 chrome.downloads.onCreated.addListener(async (item) => {
   if (!isHttpUrl(item.finalUrl || item.url) || item.byExtensionId === chrome.runtime.id) return;
   if (browserOnly(item)) return;
+  const prepared = await handoff.prepare(item.id, item.finalUrl || item.url);
+  if (prepared.duplicate) {
+    // Same link again while it is being handled: bring the existing prompt forward.
+    if (prepared.windowId) chrome.windows.update(prepared.windowId, {focused: true}).catch(() => {});
+    return;
+  }
+  if (!prepared.prompt) return;
   try {
-    await chrome.downloads.pause(item.id);
     if (await preference() === "sdm") {
       const result = await decide(item.id, "sdm");
-      // The browser already continued; offer a retry only when SDM failed.
-      if (result && result.fallback) await showPrompt(item.id, result.error || "");
+      if (result.fallback || result.pending || result.warning) await showPrompt(item.id, result.error || result.warning || "");
       return;
     }
     await showPrompt(item.id);
   } catch (_error) {
-    await resumeSafely(item.id);
+    await decide(item.id, "dismiss");
   }
 });
 

@@ -10,12 +10,13 @@ from __future__ import annotations
 import asyncio
 import concurrent.futures
 import json
+import logging
 import queue
 import sys
 import threading
 import time
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -43,6 +44,10 @@ EDITABLE_SETTINGS = {
 }
 PROBE_TTL = 10 * 60.0
 ACTIVE = {DownloadStatus.CONNECTING, DownloadStatus.DOWNLOADING, DownloadStatus.MERGING, DownloadStatus.VERIFYING}
+WAITING = {DownloadStatus.QUEUED, DownloadStatus.PAUSED, DownloadStatus.SCHEDULED}
+# A browser hand-off of a link finished this recently is a repeat, not a new download.
+BROWSER_REPEAT_WINDOW = timedelta(minutes=2)
+LOGGER = logging.getLogger(__name__)
 
 
 def safe_headers(raw: object) -> dict[str, str]:
@@ -69,6 +74,7 @@ class DesktopBackend:
         self.routes: dict[str, str] = {}
         self.probes: dict[str, tuple[RemoteMetadata, dict[str, str], float]] = {}
         self._lock = threading.Lock()
+        self._url_locks: dict[str, threading.Lock] = {}
         # Detect VPN/proxy now so the first link check does not pay for it.
         threading.Thread(target=PLANNER.environment, name="sdm-netenv-warmup", daemon=True).start()
 
@@ -135,7 +141,34 @@ class DesktopBackend:
             "route": route.name if route else None, "final_url": str(metadata.final_url),
         }
 
+    def _existing_browser_download(self, url: str) -> str | None:
+        now = datetime.now()
+        for item in self.downloads.manager.items.values():
+            if url not in (item.url, item.final_url):
+                continue
+            if item.status in ACTIVE or item.status in WAITING:
+                return item.id
+            if item.status == DownloadStatus.COMPLETED and item.completed_at and now - item.completed_at < BROWSER_REPEAT_WINDOW:
+                return item.id
+        return None
+
     def add(self, params: dict[str, Any]) -> str:
+        if params.get("source") != "browser":
+            return self._add(params)
+        # A double click, or a site firing the same download twice, sends the link
+        # twice. Serialize per URL so the second hand-off finds the first instead
+        # of starting a duplicate while the first is still checking the link.
+        url = validate_http_url(str(params.get("url", "")).strip())
+        with self._lock:
+            url_lock = self._url_locks.setdefault(url, threading.Lock())
+        with url_lock:
+            existing = self._existing_browser_download(url)
+            if existing:
+                LOGGER.info("Browser sent %s again; reusing download %s", url[:120], existing)
+                return existing
+            return self._add(params)
+
+    def _add(self, params: dict[str, Any]) -> str:
         token = params.get("token")
         cached = self.probes.pop(token, None) if token else None
         if cached:

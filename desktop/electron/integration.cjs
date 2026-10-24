@@ -109,4 +109,49 @@ function probe(resources, installDir) {
   });
 }
 
-module.exports = {repair, status, probe, locations};
+// Browsers installed for this user, with the address of their extensions page.
+// Browsers ignore chrome://-style URLs passed on the command line, so the wizard
+// opens the browser and puts this address on the clipboard instead.
+function installedBrowsers() {
+  const local = process.env.LOCALAPPDATA || '';
+  const programs = [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], local].filter(Boolean);
+  const known = [
+    ['chrome', 'Google Chrome', 'chrome://extensions', [['Google', 'Chrome', 'Application', 'chrome.exe']]],
+    ['edge', 'Microsoft Edge', 'edge://extensions', [['Microsoft', 'Edge', 'Application', 'msedge.exe']]],
+    ['brave', 'Brave', 'brave://extensions', [['BraveSoftware', 'Brave-Browser', 'Application', 'brave.exe']]],
+    ['vivaldi', 'Vivaldi', 'vivaldi://extensions', [['Vivaldi', 'Application', 'vivaldi.exe']]],
+    ['opera', 'Opera', 'opera://extensions', [['Programs', 'Opera', 'opera.exe'], ['Opera', 'opera.exe']]],
+  ];
+  const found = [];
+  for (const [id, name, page, candidates] of known) {
+    const exe = programs.flatMap(base => candidates.map(parts => path.join(base, ...parts))).find(file => fs.existsSync(file));
+    if (exe) found.push({id, name, page, exe});
+  }
+  return found;
+}
+
+// Written by the native host when the extension says hello (install, reload, browser start).
+function extensionStatus(resources, installDir) {
+  const marker = path.join(process.env.LOCALAPPDATA || '', 'SurenaDownloadManager', 'browser', 'extension.json');
+  let expected = '';
+  try { expected = JSON.parse(fs.readFileSync(path.join(locations(resources, installDir).extension, 'manifest.json'), 'utf8')).version; } catch { /* dev layout */ }
+  try {
+    const record = JSON.parse(fs.readFileSync(marker, 'utf8'));
+    return {connected: true, version: record.version || '', expected, browser: record.browser || '', at: record.at ? record.at * 1000 : null};
+  } catch {
+    return {connected: false, expected};
+  }
+}
+
+// "Setup wizard already shown" lives with SDM's other data, not in Electron's
+// localStorage (which is tied to the Windows profile, not to LOCALAPPDATA).
+const setupFile = () => path.join(process.env.LOCALAPPDATA || '', 'SurenaDownloadManager', 'setup-wizard.json');
+function setupSeen() {
+  return fs.existsSync(setupFile());
+}
+function markSetupSeen() {
+  fs.mkdirSync(path.dirname(setupFile()), {recursive: true});
+  fs.writeFileSync(setupFile(), JSON.stringify({seen: true, at: Date.now()}));
+}
+
+module.exports = {repair, status, probe, locations, installedBrowsers, extensionStatus, setupSeen, markSetupSeen};

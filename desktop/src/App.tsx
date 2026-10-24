@@ -6,9 +6,10 @@ import { AddDialog } from './components/AddDialog';
 import { DetailsPanel } from './components/DetailsPanel';
 import { DownloadRow } from './components/DownloadRow';
 import { SettingsDialog } from './components/SettingsDialog';
+import { SetupWizard } from './components/SetupWizard';
 import { Sidebar, type Filter } from './components/Sidebar';
 
-type Dialog = { kind: 'add'; url?: string } | { kind: 'settings'; tab?: string } | null;
+type Dialog = { kind: 'add'; url?: string } | { kind: 'settings'; tab?: string } | { kind: 'setup' } | null;
 interface Menu { item: Download; x: number; y: number }
 interface ToastItem extends Toast { id: number }
 
@@ -42,6 +43,24 @@ export function App() {
   const toastId = useRef(0);
 
   useTheme(data?.settings.theme);
+
+  // First launch after install: walk the user through activating the extension,
+  // unless a browser extension has already connected.
+  const [browserConnected, setBrowserConnected] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    Promise.all([api().extensionStatus(), api().setupSeen()]).then(([status, seen]) => {
+      if (!alive) return;
+      setBrowserConnected(status.connected);
+      if (!status.connected && !seen) setDialog(current => current ?? { kind: 'setup' });
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const closeSetup = (connected: boolean) => {
+    api().markSetupSeen().catch(() => {});
+    setBrowserConnected(connected || browserConnected);
+    setDialog(null);
+  };
 
   const toast = useCallback((kind: Toast['kind'], text: string) => {
     const id = ++toastId.current;
@@ -199,7 +218,8 @@ export function App() {
       </header>
 
       <Sidebar items={items} filter={filter} settings={data?.settings ?? null} network={network} online={online}
-        onFilter={f => { setFilter(f); setSelected(null); }} onAdd={() => setDialog({ kind: 'add' })} onSettings={tab => setDialog({ kind: 'settings', tab })} />
+        onFilter={f => { setFilter(f); setSelected(null); }} onAdd={() => setDialog({ kind: 'add' })} onSettings={tab => setDialog({ kind: 'settings', tab })}
+        browserConnected={browserConnected} onSetup={() => setDialog({ kind: 'setup' })} />
 
       <main className="main">
         <div className="content">
@@ -255,8 +275,9 @@ export function App() {
       )}
       {dialog?.kind === 'settings' && data && (
         <SettingsDialog settings={data.settings} initialTab={dialog.tab} onClose={() => { setDialog(null); refresh().catch(() => {}); }}
-          onSaved={settings => setData(d => (d ? { ...d, settings } : d))} run={run} />
+          onSaved={settings => setData(d => (d ? { ...d, settings } : d))} run={run} onSetup={() => setDialog({ kind: 'setup' })} />
       )}
+      {dialog?.kind === 'setup' && <SetupWizard onClose={closeSetup} />}
 
       <div className="toasts" aria-live="polite">
         {toasts.map(t => (

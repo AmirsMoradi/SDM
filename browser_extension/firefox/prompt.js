@@ -13,25 +13,18 @@ browser.downloads.search({id: downloadId}).then((items) => {
 });
 
 async function choose(action) {
+  if (decided) { window.close(); return; }
   sdmButton.disabled = true; browserButton.disabled = true;
-  // Closing the window after choosing must not also send "continue in browser".
-  decided = true;
-  status.textContent = action === "sdm" ? "در حال اتصال به SDM…" : "";
-  const response = await browser.runtime.sendMessage({type: "download-decision", downloadId, action});
-  if (response && response.fallback) {
-    decided = true;
-    status.textContent = "دریافت در مرورگر ادامه پیدا کرد. SDM نتوانست این لینک را دریافت کند: " + (response.error || "");
-    browserButton.disabled = false;
-    browserButton.textContent = "بستن";
-    return;
-  }
-  if (response && response.ok) { decided = true; window.close(); return; }
-  status.textContent = `اتصال به SDM انجام نشد: ${(response && response.error) || "خطای نامشخص"}`;
-  decided = false;
-  sdmButton.disabled = false; browserButton.disabled = false;
+  status.textContent = "در حال بررسی انتقال…";
+  try {
+    const response = await browser.runtime.sendMessage({type: "download-decision", downloadId, action});
+    if (response?.ok) {
+      if (!response.fallback && !response.warning && !response.browserComplete) { window.close(); return; }
+      decided = true;
+      status.textContent = response.browserComplete ? "فایل قبلاً در مرورگر دریافت شده؛ دانلود مجدد انجام نشد." : response.warning || "دانلود فقط در مرورگر ادامه یافت. " + (response.error || "");
+      browserButton.textContent = "بستن"; browserButton.disabled = false;
+    } else status.textContent = response?.error || "ابتدا وضعیت فایل را در SDM بررسی کنید.";
+  } catch (error) { status.textContent = "ارتباط قطع شد؛ ابتدا وضعیت فایل را در SDM بررسی کنید. " + error.message; }
 }
 sdmButton.addEventListener("click", () => choose("sdm"));
 browserButton.addEventListener("click", () => choose("browser"));
-window.addEventListener("pagehide", () => {
-  if (!decided) browser.runtime.sendMessage({type: "download-decision", downloadId, action: "browser"});
-});

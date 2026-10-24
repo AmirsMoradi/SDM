@@ -1,27 +1,23 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
-<head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>فعال‌سازی افزونه SDM</title><link rel="stylesheet" href="install.css">
-</head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'">
+<title>راه‌اندازی SDM — یک قدم تا اولین دانلود</title><link rel="stylesheet" href="install.css"></head>
 <body><main>
-  <header><span>SDM</span><h1>فعال‌سازی دریافت دانلودهای مرورگر</h1></header>
-  <p class="lead">ارتباط امن با برنامه نصب شده است. مرورگرها برای جلوگیری از نصب مخفی افزونه، فقط یک‌بار تأیید دستی شما را لازم دارند.</p>
-  <section>
-    <h2>Chrome، Edge، Brave، Opera و Vivaldi</h2>
-    <ol>
-      <li>صفحه Extensions مرورگر را باز کنید و <b>Developer mode</b> را روشن کنید.</li>
-      <li>روی <b>Load unpacked</b> بزنید.</li>
-      <li>پوشه زیر را انتخاب کنید:</li>
-    </ol>
-    <div class="path"><code id="chromium-path"></code><button data-copy="chromium-path">کپی مسیر</button></div>
-    <p class="hint">Chrome: <code>chrome://extensions</code> — Edge: <code>edge://extensions</code> — Brave: <code>brave://extensions</code></p>
-  </section>
-  <section>
-    <h2>Firefox</h2>
-    <p>Firefox عمومی فقط افزونه امضاشده را دائمی نگه می‌دارد. برای آزمایش، در <code>about:debugging#/runtime/this-firefox</code> گزینه <b>Load Temporary Add-on</b> را بزنید و فایل manifest پوشه زیر را انتخاب کنید:</p>
-    <div class="path"><code id="firefox-path"></code><button data-copy="firefox-path">کپی مسیر</button></div>
-  </section>
-  <section class="result"><b>بعد از فعال‌سازی:</b> با شروع هر دانلود، مرورگر آن را موقتاً نگه می‌دارد و پنجره «دانلود با SDM / ادامه با مرورگر» را نشان می‌دهد.</section>
-</main><script src="install.js"></script></body>
-</html>
+<header><span>SDM</span><div><p class="eyebrow">راهنمای پس از نصب · نسخه ۲.۱.۲</p><h1>یک قدم تا اولین دانلود</h1></div></header>
+<p class="lead">نصب برنامه تمام شد. برای نمایش انتخاب «SDM یا مرورگر»، افزونه را با مراحل زیر در مرورگرتان فعال کنید. این کار فقط یک‌بار لازم است؛ نصب برنامه به‌تنهایی افزونه را در مرورگر فعال نمی‌کند.</p>
+<section><h2><b class="step">۱</b> SDM را باز کنید</h2><p>برنامه را از میان‌بر دسکتاپ یا منوی Start اجرا کنید. اتصال مرورگر هنگام اجرای SDM ثبت می‌شود. اگر نسخه قدیمی باز است، از کنار ساعت ویندوز از آن خارج شوید و نسخه تازه را اجرا کنید.</p></section>
+<section><h2><b class="step">۲</b> صفحه افزونه‌های مرورگرتان را باز کنید</h2>
+<label for="browser">مرورگر شما</label><select id="browser"><option value="chrome">Google Chrome</option><option value="edge">Microsoft Edge</option><option value="brave">Brave</option><option value="opera">Opera</option><option value="vivaldi">Vivaldi</option></select>
+<p>آدرس زیر را کپی کنید، در نوار آدرس <strong>همان مرورگر</strong> قرار دهید و Enter بزنید.</p>
+<div class="path"><code id="extensions-url">chrome://extensions</code><button data-copy="extensions-url">کپی آدرس</button></div>
+<p class="hint">صفحه داخلی Extensions معمولاً با کلیک از یک فایل محلی باز نمی‌شود؛ از کپی آدرس استفاده کنید.</p></section>
+<section><h2><b class="step">۳</b> افزونه را اضافه کنید</h2><ol><li>گزینه <b>Developer mode / حالت برنامه‌نویس</b> را روشن کنید.</li><li>دکمه <b>Load unpacked / بارگیری بسته‌بندی‌نشده</b> را بزنید.</li><li>مسیر زیر را در پنجره انتخاب پوشه وارد کنید و <b>Select Folder</b> را بزنید. خود پوشه را انتخاب کنید، نه فایل manifest.json.</li></ol>
+<div class="path"><code id="chromium-path"></code><button data-copy="chromium-path">کپی مسیر پوشه</button></div>
+<p class="hint">در کارت «SDM Browser Integration»، روشن بودن افزونه و نسخه <b>2.1.2</b> را بررسی کنید. اگر مرورگر تأیید دسترسی خواست، برای فعال‌سازی آن را تأیید کنید.</p>
+<div class="upgrade"><strong>قبلاً افزونه را نصب کرده‌اید؟</strong><p>روی دکمه Reload / بازخوانی همان افزونه بزنید؛ نیازی به افزودن نسخه دوم نیست. اگر مسیر نصب عوض شده یا دو افزونه SDM دارید، فقط نسخه‌ای را فعال نگه دارید که از پوشه بالا بارگیری شده است. پنجره‌های پرسش دانلودِ قدیمی را ببندید.</p></div></section>
+<section class="result"><h2><b class="step">۴</b> اولین دانلود را امتحان کنید</h2><p>از یک سایت یک فایل مستقیم دانلود کنید. باید پنجره انتخاب باز شود و تا تصمیم شما، دانلود مرورگر متوقف بماند:</p><ul><li><b>دانلود با SDM:</b> فایل فقط یک‌بار به SDM سپرده می‌شود.</li><li><b>ادامه در مرورگر:</b> همان دانلود مرورگر ادامه پیدا می‌کند.</li></ul><p class="hint">فایل‌های خیلی کوچک ممکن است قبل از فرصت توقف کامل شوند؛ در این حالت SDM دانلود دیگری شروع نمی‌کند. فایل‌های وابسته به نشست مانند برخی دانلودهای ChatGPT در مرورگر می‌مانند.</p></section>
+<section><h2>اگر پنجره انتخاب نمایش داده نشد</h2><ol><li>مطمئن شوید افزونه در همان مرورگر فعال است و نسخه دوم SDM فعال نیست.</li><li>افزونه را Reload کنید و یک دانلود تازه شروع کنید.</li><li>در برنامه SDM به <b>تنظیمات ← اتصال مرورگر ← ترمیم</b> بروید.</li></ol><p>اگر خطای «Native messaging host not found» دیدید، SDM را یک بار اجرا و اتصال را ترمیم کنید. این راهنما از منوی Start با نام <b>Activate browser integration</b> دوباره در دسترس است.</p></section>
+<details><summary>راهنمای Firefox</summary><p>نسخه فعلی افزونه Firefox برای بارگیری موقت است و پس از بسته‌شدن مرورگر باید دوباره فعال شود. در <code>about:debugging#/runtime/this-firefox</code> گزینه <b>Load Temporary Add-on</b> را بزنید و فایل زیر را انتخاب کنید:</p><div class="path"><code id="firefox-path"></code><button data-copy="firefox-path">کپی مسیر فایل</button></div></details>
+<p id="copy-status" role="status" aria-live="polite"></p><footer>فایل‌های این راهنما و پوشه افزونه را از محل نصب جابه‌جا نکنید.</footer>
+</main><script src="install.js"></script></body></html>

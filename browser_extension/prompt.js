@@ -4,7 +4,7 @@ const sdmButton = document.getElementById("sdm");
 const browserButton = document.getElementById("browser");
 const remember = document.getElementById("remember");
 const status = document.getElementById("status");
-let decided = false;
+let terminal = false;
 
 function formatBytes(value) {
   if (!value || value < 0) return "";
@@ -51,44 +51,33 @@ chrome.downloads.search({id: downloadId}).then((items) => {
 });
 
 const note = params.get("note");
-if (note) {
-  const [title, detail] = explain(note);
-  showStatus(title, " دانلود در مرورگر ادامه پیدا کرد. " + detail);
-  sdmButton.textContent = "تلاش دوباره با SDM";
-  browserButton.textContent = "بستن";
-  decided = true;
-}
+if (note) showStatus("وضعیت انتقال دانلود", note + " اگر دانلود در مرورگر ادامه یافته، همان فایل دوباره به SDM فرستاده نمی‌شود.");
 
 async function choose(action) {
-  if (action === "browser" && decided) {
-    window.close();
-    return;
-  }
+  if (terminal) { window.close(); return; }
   sdmButton.disabled = true;
   browserButton.disabled = true;
-  // The choice is made: closing this window while SDM checks the link must not
-  // also send "continue in browser". The background falls back on its own if SDM fails.
-  decided = true;
-  if (action === "sdm") showStatus("در حال ارسال به SDM…", " لینک بررسی می‌شود؛ ممکن است چند ثانیه طول بکشد.", "info");
-  if (remember.checked && action === "sdm") {
-    try { await chrome.storage.local.set({mode: "sdm"}); } catch (_error) { /* optional */ }
+  if (action === "sdm") showStatus("در حال ارسال به SDM…", " تا تأیید انتقال، دانلود مرورگر متوقف می‌ماند.", "info");
+  try {
+    const response = await chrome.runtime.sendMessage({type: "download-decision", downloadId, action});
+    if (response && response.ok) {
+      if (remember.checked && action === "sdm" && !response.fallback && !response.ignored && !response.browserComplete) {
+        await chrome.storage.local.set({mode: "sdm"}).catch(() => {});
+      }
+      if (!response.fallback && !response.warning && !response.browserComplete) { window.close(); return; }
+      terminal = true;
+      const text = response.browserComplete ? "فایل قبلاً در مرورگر دریافت شده؛ دانلود مجدد انجام نشد." : response.warning || "دانلود فقط در مرورگر ادامه پیدا کرد. " + (response.error || "");
+      showStatus("وضعیت دانلود", text, "info");
+      browserButton.textContent = "بستن";
+      browserButton.disabled = false;
+      return;
+    }
+    showStatus("انتقال تأیید نشد", response?.error || "وضعیت دانلود را در SDM بررسی کنید.");
+  } catch (error) {
+    showStatus("ارتباط با افزونه قطع شد", "برای جلوگیری از دانلود تکراری، قبل از ادامه وضعیت فایل را در SDM بررسی کنید. " + error.message);
   }
-  const response = await chrome.runtime.sendMessage({type: "download-decision", downloadId, action});
-  if (response && response.ok && !response.fallback) {
-    window.close();
-    return;
-  }
-  // The browser resumed the download as a fallback.
-  const [title, detail] = explain(response && response.error);
-  showStatus(title, " دانلود در مرورگر ادامه پیدا کرد. " + detail);
-  sdmButton.textContent = "تلاش دوباره با SDM";
-  browserButton.textContent = "بستن";
-  sdmButton.disabled = false;
-  browserButton.disabled = false;
 }
-
 sdmButton.addEventListener("click", () => choose("sdm"));
 browserButton.addEventListener("click", () => choose("browser"));
-window.addEventListener("pagehide", () => {
-  if (!decided) chrome.runtime.sendMessage({type: "download-decision", downloadId, action: "browser"});
-});
+// Window closure is handled by windows.onRemoved in the background. pagehide
+// also fires on reload/navigation and must never resume a pending hand-off.

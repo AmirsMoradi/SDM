@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Clock3, Download, Layers, Plus, Settings2, ShieldCheck, ShieldOff, Wifi } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock3, Download, Layers, Plug, Plus, Settings2, ShieldCheck, ShieldOff, Wifi } from 'lucide-react';
 import { ACTIVE, WAITING, type Download as Item, type NetworkInfo, type Settings } from '../api';
 import { CATEGORY_LABEL, fa } from '../format';
 import { FileIcon } from './FileIcon';
@@ -14,11 +14,13 @@ interface Props {
   onFilter(filter: Filter): void;
   onAdd(): void;
   onSettings(tab?: string): void;
+  browserConnected: boolean;
+  onSetup(): void;
 }
 
 const MODE_LABEL = { auto: 'هوشمند', vpn: 'فقط VPN/پروکسی', direct: 'مستقیم', manual: 'پروکسی دستی' } as const;
 
-export function Sidebar({ items, filter, settings, network, online, onFilter, onAdd, onSettings }: Props) {
+export function Sidebar({ items, filter, settings, network, online, onFilter, onAdd, onSettings, browserConnected, onSetup }: Props) {
   const count = (test: (item: Item) => boolean) => items.filter(test).length;
   const groups = [
     { value: 'all', label: 'همه دانلودها', icon: Layers, n: items.length },
@@ -58,6 +60,12 @@ export function Sidebar({ items, filter, settings, network, online, onFilter, on
       )}
 
       <div className="sidebar-foot">
+        {!browserConnected && (
+          <button className="setup-card" onClick={onSetup}>
+            <Plug size={16} />
+            <span><strong>مرورگر هنوز وصل نیست</strong><small>فعال‌سازی افزونه — یک دقیقه</small></span>
+          </button>
+        )}
         <button className="net-card" onClick={() => onSettings('network')} title="تنظیمات اتصال">
           <span className={`net-icon ${online ? (vpn ? 'vpn' : 'ok') : 'off'}`}>
             {!online ? <ShieldOff size={16} /> : vpn ? <ShieldCheck size={16} /> : <Wifi size={16} />}

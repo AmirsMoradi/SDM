@@ -68,6 +68,8 @@ export interface NetworkInfo {
 }
 
 export interface BrowserStatus { name: string; registered: boolean; ok: boolean; manifestPath: string | null }
+export interface InstalledBrowser { id: string; name: string; page: string }
+export interface ExtensionStatus { connected: boolean; version?: string; expected?: string; browser?: string; at?: number | null }
 export interface IntegrationStatus { extensionDir: string; host: string; hostExists: boolean; browsers: BrowserStatus[] }
 
 export type Command = 'start' | 'resume' | 'pause' | 'cancel' | 'restart' | 'start_all' | 'pause_all';
@@ -95,6 +97,13 @@ export interface Bridge {
   repair(): Promise<IntegrationStatus & { ping: { ok: boolean; version?: string } }>;
   external(p: { url: string }): Promise<void>;
   version(): Promise<string>;
+  copy(p: { text: string }): Promise<void>;
+  browsers(): Promise<InstalledBrowser[]>;
+  openBrowser(p: { id: string }): Promise<string>;
+  extensionStatus(): Promise<ExtensionStatus>;
+  extensionPath(): Promise<string>;
+  setupSeen(): Promise<boolean>;
+  markSetupSeen(): Promise<void>;
   onToast(fn: (toast: Toast) => void): () => void;
 }
 

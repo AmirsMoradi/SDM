@@ -2,7 +2,7 @@
 ; upgrades the old Tk version in place and the unpacked browser extension path
 ; (<app>\browser_extension) the browser already knows keeps working.
 #ifndef MyAppVersion
-  #define MyAppVersion "2.1.0"
+  #define MyAppVersion "2.1.2"
 #endif
 #define MyAppName "Surena Download Manager"
 #define MyAppPublisher "Surena Download Manager contributors"
@@ -40,18 +40,16 @@ Name: "startup"; Description: "Start SDM in the tray when Windows starts"; Group
 [InstallDelete]
 ; Files from the 1.x Tk build that the Electron layout no longer uses.
 Type: files; Name: "{app}\SDMNativeHost.exe"
-Type: files; Name: "{app}\browser_extension\install.html"
-Type: files; Name: "{app}\browser_extension\install.css"
-Type: files; Name: "{app}\browser_extension\install.js"
 
 [Files]
 Source: "{#Unpacked}\*"; DestDir: "{app}"; Excludes: "browser_extension\*"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\browser_extension\*"; DestDir: "{app}\browser_extension"; Excludes: "__pycache__,*.py,*.template,install.*"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\browser_extension\*"; DestDir: "{app}\browser_extension"; Excludes: "__pycache__,*.py,*.template"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Surena Download Manager"; Filename: "{app}\SDM.exe"
 Name: "{group}\Browser extension folder"; Filename: "{app}\browser_extension"
+Name: "{group}\Activate browser integration"; Filename: "{app}\browser_extension\install.html"
 Name: "{group}\Uninstall Surena Download Manager"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Surena Download Manager"; Filename: "{app}\SDM.exe"; Tasks: desktopicon
 
@@ -65,7 +63,9 @@ Root: HKCU; Subkey: "Software\Mozilla\NativeMessagingHosts\com.surena.sdm"; Valu
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "SurenaDownloadManager"; ValueData: """{app}\SDM.exe"" --hidden"; Tasks: startup; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{app}\SDM.exe"; Description: "Launch Surena Download Manager"; Flags: nowait postinstall skipifsilent
+; SDM opens its setup wizard on first launch to activate the browser extension.
+; install.html stays in the Start menu as a fallback guide.
+Filename: "{app}\SDM.exe"; Description: "Launch SDM and activate browser integration"; Flags: nowait postinstall skipifsilent
 
 [Code]
 // Write native-messaging manifests with an absolute host path. The app

@@ -67,6 +67,23 @@ def save_message(message: dict[str, object]) -> Path:
     return path
 
 
+def record_extension(message: dict[str, object], origin: str) -> Path:
+    """Write browser/extension.json: which extension last reached SDM, and when."""
+    root = Path(os.environ.get("LOCALAPPDATA", tempfile.gettempdir())) / "SurenaDownloadManager" / "browser"
+    root.mkdir(parents=True, exist_ok=True)
+    marker = root / "extension.json"
+    record = {
+        "version": str(message.get("version", ""))[:32],
+        "browser": str(message.get("browser", ""))[:64],
+        "origin": origin[:128],
+        "at": time.time(),
+    }
+    staging = marker.with_suffix(".tmp")
+    staging.write_text(json.dumps(record), encoding="utf-8")
+    os.replace(staging, marker)
+    return marker
+
+
 def desktop_executable() -> Path | None:
     """The Electron SDM.exe this host belongs to, or None for the legacy/dev app.
 
@@ -98,6 +115,16 @@ def main() -> int:
         return 1
     if message.get("type") == "ping":
         write_message({"ok": True, "version": "2.0.0"})
+        return 0
+    if message.get("type") == "hello":
+        # The extension announces itself on install/reload/browser start so the
+        # SDM setup wizard can show that the browser is really connected.
+        try:
+            record_extension(message, sys.argv[1] if len(sys.argv) > 1 else "")
+        except OSError as error:
+            write_message({"ok": False, "error": str(error)})
+            return 2
+        write_message({"ok": True})
         return 0
     try:
         safe_message = sanitize_message(message)

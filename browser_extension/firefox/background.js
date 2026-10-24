@@ -51,68 +51,35 @@ async function requestHeaders(url, tab, explicitReferrer = "") {
 
 async function sendNative(url, tab, explicitReferrer = "") {
   const headers = await requestHeaders(url, tab, explicitReferrer);
-  const response = await browser.runtime.sendNativeMessage(HOST, {
+  let response;
+  try { response = await browser.runtime.sendNativeMessage(HOST, {
     url,
     auto_start: true,
     referrer: tab && tab.url ? tab.url : "",
     title: tab && tab.title ? tab.title : "",
     headers
-  });
+  }); } catch (error) {
+    error.safeToResume = /host not found|forbidden|failed to start|No such native application/i.test(error.message);
+    throw error;
+  }
   if (!response || !response.ok) {
-    throw new Error(response && response.error ? response.error : "SDM did not accept the download.");
+    const failure = new Error(response && response.error ? response.error : "SDM did not accept the download.");
+    failure.safeToResume = response?.safe_to_resume === true;
+    throw failure;
   }
   return response;
 }
 
-async function resumeSafely(downloadId) {
-  try { await browser.downloads.resume(downloadId); } catch (_error) { /* already resumed */ }
-}
+const handoff = new DownloadHandoff(browser, sendNative, browserOnly);
+const decide = (id, action) => handoff.choose(id, action);
+browser.windows.onRemoved.addListener(id => { handoff.closed(id).catch(() => {}); });
 
-// Downloads the user handed to SDM; a later "continue in browser" must not resume them.
-const handedToSdm = new Set();
-
-// SDM owns the download now: cancel() is a no-op on a finished download and
-// erase() only clears history, so a copy that completed meanwhile is deleted.
-async function discardBrowserCopy(downloadId) {
-  const before = (await browser.downloads.search({id: downloadId}))[0];
-  if (!before) return;
-  if (before.state === "in_progress") {
-    try { await browser.downloads.cancel(downloadId); } catch (_error) { /* finished meanwhile */ }
-  }
-  const after = (await browser.downloads.search({id: downloadId}))[0];
-  if (after && after.state === "complete") {
-    try { await browser.downloads.removeFile(downloadId); } catch (_error) { /* already gone */ }
-  }
-  try { await browser.downloads.erase({id: downloadId}); } catch (_error) { /* already erased */ }
+// Tell SDM this extension is installed and can reach it (shown in SDM's setup wizard).
+function announce() {
+  browser.runtime.sendNativeMessage(HOST, {type: "hello", version: browser.runtime.getManifest().version, browser: "Firefox"}).catch(() => {});
 }
-
-async function decide(downloadId, action) {
-  const matches = await browser.downloads.search({id: downloadId});
-  const item = matches[0];
-  if (!item) return {ok: false, error: "Download not found."};
-  if (action === "browser" || browserOnly(item)) {
-    if (handedToSdm.has(downloadId)) return {ok: true, ignored: true};
-    await resumeSafely(downloadId);
-    return {ok: true};
-  }
-  const url = item.finalUrl || item.url;
-  if (!isHttpUrl(url)) {
-    await resumeSafely(downloadId);
-    return {ok: false, error: "This URL cannot be sent to SDM."};
-  }
-  handedToSdm.add(downloadId);
-  if (handedToSdm.size > 500) handedToSdm.delete(handedToSdm.values().next().value);
-  try { await browser.downloads.pause(downloadId); } catch (_error) { /* finished or not pausable */ }
-  try {
-    await sendNative(url, null, item.referrer || "");
-  } catch (error) {
-    handedToSdm.delete(downloadId);
-    await resumeSafely(downloadId);
-    return {ok: true, fallback: true, error: error instanceof Error ? error.message : String(error)};
-  }
-  await discardBrowserCopy(downloadId);
-  return {ok: true};
-}
+browser.runtime.onInstalled.addListener(announce);
+if (browser.runtime.onStartup) browser.runtime.onStartup.addListener(announce);
 
 browser.runtime.onInstalled.addListener(async () => {
   await browser.contextMenus.removeAll();
@@ -126,14 +93,21 @@ browser.runtime.onInstalled.addListener(async () => {
 browser.downloads.onCreated.addListener(async (item) => {
   if (!isHttpUrl(item.finalUrl || item.url) || item.byExtensionId === browser.runtime.id) return;
   if (browserOnly(item)) return;
+  const prepared = await handoff.prepare(item.id, item.finalUrl || item.url);
+  if (prepared.duplicate) {
+    // Same link again while it is being handled: bring the existing prompt forward.
+    if (prepared.windowId) browser.windows.update(prepared.windowId, {focused: true}).catch(() => {});
+    return;
+  }
+  if (!prepared.prompt) return;
   try {
-    await browser.downloads.pause(item.id);
-    await browser.windows.create({
+    const prompt = await browser.windows.create({
       url: browser.runtime.getURL(`prompt.html?id=${encodeURIComponent(item.id)}`),
       type: "popup", width: 510, height: 330, focused: true
     });
+    await handoff.track(item.id, prompt.id);
   } catch (_error) {
-    await resumeSafely(item.id);
+    await decide(item.id, "dismiss");
   }
 });
 

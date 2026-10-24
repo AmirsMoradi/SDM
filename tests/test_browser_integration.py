@@ -29,7 +29,8 @@ def test_chromium_extension_and_native_host_ids_match() -> None:
     assert "nativeMessaging" in extension["permissions"]
     assert "cookies" in extension["permissions"]
     assert extension["host_permissions"] == ["<all_urls>"]
-    background = (EXTENSION / "background.js").read_text(encoding="utf-8")
+    # The hand-off state machine lives in handoff.js, loaded by background.js.
+    background = "".join((EXTENSION / name).read_text(encoding="utf-8") for name in ("background.js", "handoff.js"))
     assert "chrome.cookies.getAll" in background
     assert "item.referrer" in background
 
@@ -48,3 +49,20 @@ def test_browser_confirmed_cli_mode(monkeypatch: pytest.MonkeyPatch) -> None:
     args = parse_args()
     assert args.add_url == "https://example.test/file.zip"
     assert args.browser_download is True
+
+
+def test_extension_hello_is_recorded_for_the_setup_wizard(tmp_path: Path) -> None:
+    import os
+    import struct
+    import subprocess
+
+    message = json.dumps({"type": "hello", "version": "2.1.2", "browser": "Google Chrome"}).encode()
+    result = subprocess.run(
+        [sys.executable, str(EXTENSION / "native_host" / "host.py"), "chrome-extension://kakebklddibdphkjnlpggjhdiclodpnh/"],
+        input=struct.pack("<I", len(message)) + message, capture_output=True, timeout=30,
+        env={**os.environ, "LOCALAPPDATA": str(tmp_path)}, cwd=ROOT,
+    )
+    assert json.loads(result.stdout[4:]) == {"ok": True}
+    record = json.loads((tmp_path / "SurenaDownloadManager" / "browser" / "extension.json").read_text(encoding="utf-8"))
+    assert record["version"] == "2.1.2" and record["browser"] == "Google Chrome"
+    assert record["origin"].startswith("chrome-extension://")

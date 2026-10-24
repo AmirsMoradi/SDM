@@ -272,3 +272,35 @@ nav { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
 
 @media (max-width: 1150px) { .details { width: 310px; } .brand small { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* ---------- setup wizard ---------- */
+.wizard { display: flex; gap: 20px; min-height: 340px; }
+.wizard-steps { list-style: none; margin: 0; padding: 0; width: 170px; flex: none; display: flex; flex-direction: column; gap: 4px; }
+.wizard-steps li { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: var(--radius-sm); color: var(--faint); font-weight: 600; font-size: 12.5px; }
+.wizard-steps li span { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; background: var(--hover); flex: none; }
+.wizard-steps li.current { background: var(--accent-soft); color: var(--accent); }
+.wizard-steps li.current span { background: var(--accent); color: #fff; }
+.wizard-steps li.done { color: var(--ok); }
+.wizard-steps li.done span { background: var(--ok-soft); }
+.wizard-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.wizard-body h3 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.wizard-body p { margin: 0; line-height: 1.9; }
+.wizard-body kbd { margin: 0 2px; font-size: 11px; opacity: 1; padding: 1px 6px; border-color: var(--line-strong); background: var(--panel-2); }
+.wizard-lead { font-size: 14px; }
+.browser-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.path-box { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--panel-2); }
+/* Long paths: trim the start so the folder name at the end stays visible. */
+.path-box code.tail { direction: rtl; text-align: left; }
+.path-box code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: transparent; padding: 0; text-align: left; }
+.alert.ok { background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.alert.ok strong { display: flex; align-items: center; gap: 6px; }
+.alert.info { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+.wizard-done, .wizard-wait { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; padding: 20px; }
+.wizard-done svg { color: var(--ok); }
+.wizard-wait svg { color: var(--accent); }
+.wizard-done h3, .wizard-wait h3 { justify-content: center; }
+.wizard-note { font-size: 12px; color: var(--accent); background: var(--accent-soft); border-radius: var(--radius-sm); padding: 8px 10px; }
+.setup-card { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px dashed color-mix(in srgb, var(--warn) 60%, transparent); border-radius: var(--radius); background: var(--warn-soft); color: var(--warn); cursor: pointer; text-align: start; }
+.setup-card span { display: flex; flex-direction: column; }
+.setup-card strong { font-size: 12px; color: var(--text); }
+.setup-card small { font-size: 11px; }

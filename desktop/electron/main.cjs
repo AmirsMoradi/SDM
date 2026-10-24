@@ -23,7 +23,7 @@ const pending = new Map();
 function rpc(method, params = {}, timeout = 180000) {
   return new Promise((resolve, reject) => {
     if (!backend || backend.exitCode !== null) {
-      reject(new Error('موتور دانلود در دسترس نیست. برنامه را دوباره باز کنید.'));
+      reject(Object.assign(new Error('موتور دانلود در دسترس نیست. برنامه را دوباره باز کنید.'), {safeToResume: true}));
       return;
     }
     const id = ++serial;
@@ -51,7 +51,7 @@ function startBackend() {
     if (!request) return;
     clearTimeout(request.timer);
     pending.delete(response.id);
-    if (response.error) request.reject(new Error(response.error)); else request.resolve(response.result);
+    if ('error' in response) request.reject(Object.assign(new Error(response.error || 'وضعیت موتور دانلود نامشخص است.'), {safeToResume: !!response.error})); else request.resolve(response.result);
   });
   backend.stderr.on('data', chunk => process.stderr.write(chunk));
 }
@@ -146,13 +146,13 @@ async function incoming(argv) {
     if (fs.statSync(file).size > 1024 * 1024) throw new Error('Browser message too large');
     const data = JSON.parse(fs.readFileSync(file, 'utf8'));
     fs.unlinkSync(file);
-    await rpc('add', {url: data.url, headers: data.headers, start: data.auto_start !== false});
+    await rpc('add', {url: data.url, headers: data.headers, start: data.auto_start !== false, source: 'browser'});
     respond({ok: true});
     send('toast', {kind: 'ok', text: 'لینک مرورگر به دانلودها اضافه شد.'});
     const name = decodeURIComponent((new URL(data.url).pathname.split('/').pop() || '').slice(0, 120));
     notify('دانلود به SDM اضافه شد', name || data.url, showWindow);
   } catch (error) {
-    respond({ok: false, error: error.message});
+    respond({ok: false, error: error.message, safe_to_resume: error.safeToResume === true});
     send('toast', {kind: 'error', text: error.message});
   }
 }
@@ -200,6 +200,20 @@ function registerIpc() {
   });
   handle('external', ({url}) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });
   handle('version', () => app.getVersion());
+  // Setup wizard.
+  handle('copy', ({text}) => { clipboard.writeText(String(text || '').slice(0, 4096)); });
+  handle('browsers', () => integration.installedBrowsers().map(({id, name, page}) => ({id, name, page})));
+  handle('openBrowser', ({id}) => {
+    const browser = integration.installedBrowsers().find(b => b.id === id);
+    if (!browser) throw new Error('این مرورگر روی سیستم پیدا نشد.');
+    clipboard.writeText(browser.page);
+    spawn(browser.exe, [], {detached: true, stdio: 'ignore'}).unref();
+    return browser.page;
+  });
+  handle('extensionStatus', () => integration.extensionStatus(resources, installDir));
+  handle('extensionPath', () => integration.locations(resources, installDir).extension);
+  handle('setupSeen', () => integration.setupSeen());
+  handle('markSetupSeen', () => integration.markSetupSeen());
 }
 
 // ---- lifecycle ------------------------------------------------------------

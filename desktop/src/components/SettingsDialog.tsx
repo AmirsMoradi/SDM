@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Chrome, FolderOpen, Gauge, Globe2, Loader2, Monitor, Moon, Palette, RefreshCw, Settings2, ShieldCheck, Sun, Wrench, XCircle } from 'lucide-react';
+import { CheckCircle2, Chrome, FolderOpen, Gauge, Globe2, Loader2, Monitor, Moon, Palette, RefreshCw, Settings2, ShieldCheck, Sun, Wand2, Wrench, XCircle } from 'lucide-react';
 import { api, type IntegrationStatus, type NetworkInfo, type ProxyMode, type Settings, type Theme } from '../api';
 import { ROUTE_LABEL, fa } from '../format';
 import { Modal } from './Modal';
@@ -12,6 +12,7 @@ interface Props {
   onClose(): void;
   onSaved(settings: Settings): void;
   run(action: () => Promise<unknown>, success?: string): Promise<boolean>;
+  onSetup(): void;
 }
 
 const MODES: { value: ProxyMode; title: string; text: string }[] = [
@@ -21,7 +22,7 @@ const MODES: { value: ProxyMode; title: string; text: string }[] = [
   { value: 'manual', title: 'پروکسی دستی', text: 'آدرس HTTP یا SOCKS5 برنامه VPN را وارد کنید (مثلاً v2rayN: socks5://127.0.0.1:10808).' },
 ];
 
-export function SettingsDialog({ settings, initialTab, onClose, onSaved, run }: Props) {
+export function SettingsDialog({ settings, initialTab, onClose, onSaved, run, onSetup }: Props) {
   const [tab, setTab] = useState<Tab>((initialTab as Tab) || 'general');
   const [draft, setDraft] = useState<Settings>(settings);
   const [saving, setSaving] = useState(false);
@@ -175,6 +176,7 @@ export function SettingsDialog({ settings, initialTab, onClose, onSaved, run }: 
           </>}
 
           {tab === 'browser' && <>
+            <button className="btn primary" onClick={onSetup}><Wand2 size={16} /> راهنمای گام‌به‌گام فعال‌سازی افزونه</button>
             <div className="card">
               <div className="card-head">
                 <strong><Chrome size={16} /> ثبت در مرورگرها</strong>
